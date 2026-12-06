@@ -1,9 +1,14 @@
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
+from typing import Optional
+from app.core.cache import SingleflightCache, get_overview_cache
 from app.core.database import get_clickhouse_client
 
 
 class AnalyticsService:
+    def __init__(self, cache: Optional[SingleflightCache] = None):
+        self._cache = cache if cache is not None else get_overview_cache()
+
     @property
     def client(self):
         return get_clickhouse_client()
@@ -134,6 +139,10 @@ class AnalyticsService:
         return []
 
     def get_overview(self, symbol: str = "BTCUSDT"):
+        cache_key = f"overview:{symbol}"
+        return self._cache.get_or_load(cache_key, lambda: self._load_overview(symbol))
+
+    def _load_overview(self, symbol: str = "BTCUSDT"):
         anchor_query = """
             SELECT max(max_time) FROM system.parts 
             WHERE database = 'stock_analytics' AND table = 'stock_ticks' AND active = 1

@@ -19,5 +19,11 @@ class Settings(BaseSettings):
     CLICKHOUSE_USER: str = "default"
     CLICKHOUSE_PASSWORD: str = ""
 
+    OVERVIEW_CACHE_TTL_SECONDS: float = 1.5
+    CANDLES_CACHE_TTL_SECONDS: float = 1.0
+    CACHE_MAX_SIZE: int = 128
+    CACHE_MAX_INFLIGHT: int = 128
+    SINGLEFLIGHT_FOLLOWER_TIMEOUT_SECONDS: float = 10.0
+
 
 settings = Settings()

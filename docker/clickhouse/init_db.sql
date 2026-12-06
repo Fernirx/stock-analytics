@@ -105,3 +105,35 @@ SELECT
     count() AS trades_count
 FROM stock_analytics.stock_ticks_kafka
 GROUP BY symbol, bucket_time;
+
+-- ====================================================================
+-- 5. TIERED 1H CANDLESTICK ROLLUP (Cascading Materialized View từ 1m -> 1h)
+-- Tối ưu truy vấn khung 1h dài hạn mà không phải quét toàn bộ lịch sử 1m
+-- ====================================================================
+CREATE TABLE IF NOT EXISTS stock_analytics.stock_candles_1h (
+    symbol LowCardinality(String),
+    candle_time DateTime,
+    open_state AggregateFunction(argMin, Float64, DateTime),
+    high SimpleAggregateFunction(max, Float64),
+    low SimpleAggregateFunction(min, Float64),
+    close_state AggregateFunction(argMax, Float64, DateTime),
+    volume SimpleAggregateFunction(sum, Float64),
+    trades_count SimpleAggregateFunction(sum, UInt64)
+) ENGINE = AggregatingMergeTree()
+PARTITION BY toYear(candle_time)
+ORDER BY (symbol, candle_time);
+
+-- MV 4 (Cascading MV): Tự động gộp state từ stock_candles_1m lên stock_candles_1h
+CREATE MATERIALIZED VIEW IF NOT EXISTS stock_analytics.stock_candles_1h_mv
+TO stock_analytics.stock_candles_1h AS
+SELECT
+    symbol,
+    toStartOfInterval(candle_time, INTERVAL 1 HOUR) AS candle_time,
+    argMinMergeState(open_state) AS open_state,
+    max(high) AS high,
+    min(low) AS low,
+    argMaxMergeState(close_state) AS close_state,
+    sum(volume) AS volume,
+    sum(trades_count) AS trades_count
+FROM stock_analytics.stock_candles_1m
+GROUP BY symbol, candle_time;

@@ -39,7 +39,7 @@ class TickBroadcaster:
         try:
             if sym in self._active_candles:
                 await websocket.send_json({"type": "candle", "symbol": sym, "data": self._active_candles[sym]})
-            ov = self._analytics_service.get_overview(symbol=sym)
+            ov = await asyncio.to_thread(self._analytics_service.get_overview, symbol=sym)
             await websocket.send_json({"type": "overview", "symbol": sym, "data": ov})
         except Exception:
             pass
@@ -107,7 +107,7 @@ class TickBroadcaster:
 
                         for sym in active_symbols:
                             try:
-                                ov = self._analytics_service.get_overview(symbol=sym)
+                                ov = await asyncio.to_thread(self._analytics_service.get_overview, symbol=sym)
                                 await self.broadcast_message({"type": "overview", "symbol": sym, "data": ov})
                             except Exception as ex:
                                 logger.debug(f"Lỗi tính overview stream cho {sym}: {ex}")
